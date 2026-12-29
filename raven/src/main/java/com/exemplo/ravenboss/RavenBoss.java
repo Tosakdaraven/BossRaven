@@ -44,6 +44,8 @@ public class RavenBoss extends Monster {
     public int tempo;
     private int espera = 40, anterior;
     private boolean faseDois;
+    /** true só para a chefe única da arena. */
+    boolean daArena;
     private final Set<Integer> atingidos = new HashSet<>();
     private final ServerBossEvent barra = new ServerBossEvent(Component.translatable("entity.ravenboss.raven_boss"),
             BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_10);
@@ -72,6 +74,20 @@ public class RavenBoss extends Monster {
 
     public int golpe() {
         return entityData.get(GOLPE);
+    }
+
+    void dormir() {
+        comecar(Golpes.DORMINDO);
+        faseDois = false;
+        barra.setVisible(false);
+        barra.setColor(BossEvent.BossBarColor.PURPLE);
+        yBodyRot = yHeadRot = getYRot();
+    }
+
+    void preparar() {
+        comecar(Golpes.PREPARAR);
+        setYRot(0);
+        yBodyRot = yHeadRot = 0;
     }
 
     private void comecar(int golpe) {
@@ -103,6 +119,20 @@ public class RavenBoss extends Monster {
     @Override
     protected void customServerAiStep() {
         barra.setProgress(getHealth() / getMaxHealth());
+        if (golpe() == Golpes.DORMINDO) return;
+        if (golpe() == Golpes.PREPARAR) {
+            if (tempo == 68) som(SoundEvents.WARDEN_HEARTBEAT, 4, 0.6F);
+            if (tempo == 128) {
+                pancada(position().add(frente().scale(4)), 3);
+                som(SoundEvents.ENDER_DRAGON_GROWL, 3, 0.6F);
+            }
+            if (tempo >= Golpes.DURACAO[Golpes.PREPARAR]) {
+                barra.setVisible(true);
+                comecar(Golpes.NADA);
+                espera = 20;
+            }
+            return;
+        }
         LivingEntity alvo = getTarget();
         if (faseDois() && !faseDois && golpe() == Golpes.NADA) {
             faseDois = true;
@@ -287,8 +317,24 @@ public class RavenBoss extends Monster {
 
     @Override
     public boolean hurt(DamageSource fonte, float dano) {
-        if (golpe() == Golpes.RUGIDO) return false; // invulnerável na troca de fase
+        // invulnerável na troca de fase, dormindo e durante a entrada (menos /kill)
+        boolean intocavel = golpe() == Golpes.RUGIDO || golpe() == Golpes.DORMINDO || golpe() == Golpes.PREPARAR;
+        if (intocavel && !fonte.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
         return super.hurt(fonte, dano * VIDA_DO_JOGO / VIDA_TOTAL);
+    }
+
+    @Override
+    public void die(DamageSource fonte) {
+        boolean primeira = !dead;
+        super.die(fonte);
+        if (primeira && level() instanceof ServerLevel mundo) {
+            comecar(Golpes.NADA);
+            for (ServerPlayer jogador : mundo.getPlayers(p -> p.isAlive() && p.distanceTo(this) < 48)) {
+                jogador.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 170, 4, false, false));
+                Rede.cena(jogador, Rede.MORTE, getId());
+            }
+        }
     }
 
     /** Morte lenta: ajoelha e se desfaz. */
@@ -298,7 +344,8 @@ public class RavenBoss extends Monster {
         if (level() instanceof ServerLevel mundo) {
             barra.setProgress(0);
             mundo.sendParticles(ParticleTypes.PORTAL, getX(), getY() + 1.5, getZ(), 15, 0.5, 1, 0.5, 0.2);
-            if (deathTime >= 90) {
+            if (deathTime >= 150) {
+                if (daArena) Arena.vencer(mundo.getServer()); // a porta abre quando a cena acaba
                 mundo.sendParticles(ParticleTypes.DRAGON_BREATH, getX(), getY() + 1.5, getZ(), 200, 0.6, 1, 0.6, 0.1);
                 remove(Entity.RemovalReason.KILLED);
             }
@@ -337,12 +384,15 @@ public class RavenBoss extends Monster {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putBoolean("faseDois", faseDois);
+        tag.putBoolean("daArena", daArena);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         faseDois = tag.getBoolean("faseDois");
+        daArena = tag.getBoolean("daArena");
+        if (daArena) dormir();
         if (faseDois) barra.setColor(BossEvent.BossBarColor.RED);
     }
 }

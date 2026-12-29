@@ -6,17 +6,18 @@ package com.exemplo.ravenboss;
  */
 public final class Golpes {
     public static final int NADA = 0, CUTELO = 1, VARRIDA = 2, COMBO = 3, SALTO = 4, ESTOCADA = 5,
-            RUGIDO = 6, NOVA = 7;
+            RUGIDO = 6, NOVA = 7,
+            PREPARAR = 8, DORMINDO = 9;
     /** Canais da pose. */
     public static final int ALTURA = 0, QUADRIL = 1, TRONCO_X = 2, TRONCO_Y = 3, TRONCO_Z = 4, CABECA = 5,
             BD_X = 6, BD_Y = 7, BD_Z = 8, AD_X = 9, ESPADA_X = 10, BE_X = 11, BE_Y = 12, BE_Z = 13, AE_X = 14,
             PD_X = 15, CD_X = 16, PE_X = 17, CE_X = 18, ESPADA_Y = 19, CANAIS = 20;
-    public static final int[] DURACAO = {0, 72, 58, 100, 80, 64, 60, 90};
+    public static final int[] DURACAO = {0, 72, 58, 100, 80, 64, 60, 90, 160, Integer.MAX_VALUE};
 
     private static final float[] DESCANSO = {0, 0, 0.06F, 0, 0, 0, -0.15F, 0, 0.22F, -0.25F, 0.45F,
             0.05F, 0, -0.18F, -0.2F, 0, 0, 0, 0, 0.25F};
 
-    private static final float[][][] QUADROS = new float[8][][];
+    private static final float[][][] QUADROS = new float[10][][];
 
     static {
         QUADROS[CUTELO] = new float[][]{{0},
@@ -67,6 +68,25 @@ public final class Golpes {
                 {90}};
     }
 
+    static {
+        // ajoelhada, apoiada na espada
+        float[] joelho = {0, ALTURA, 6, TRONCO_X, 0.6F, CABECA, 0.7F, BD_X, -0.9F, ESPADA_X, 1.9F, PD_X, -1.4F,
+                CD_X, 1.6F, PE_X, 0.1F, CE_X, 1.5F};
+        float[] fim = joelho.clone();
+        fim[0] = Integer.MAX_VALUE;
+        QUADROS[DORMINDO] = new float[][]{joelho, fim};
+        float[] espera = joelho.clone(), olha = joelho.clone();
+        espera[0] = 55;
+        olha[0] = 68;
+        olha[6] = 0; // ergue a cabeça antes de levantar
+        QUADROS[PREPARAR] = new float[][]{joelho, espera, olha,
+                {105, CABECA, 0, BD_X, -0.4F},
+                {122, BD_X, -3.0F, ESPADA_X, -0.3F, TRONCO_X, -0.35F, CABECA, -0.4F},
+                {128, BD_X, -0.7F, ESPADA_X, 1.0F, TRONCO_X, 0.6F, ALTURA, 3, PD_X, -1.0F, CD_X, 1.2F, CE_X, 0.8F},
+                {142, BD_X, -0.7F, ESPADA_X, 1.0F, TRONCO_X, 0.6F, ALTURA, 3, PD_X, -1.0F, CD_X, 1.2F, CE_X, 0.8F},
+                {160}};
+    }
+
     private static float[] montar(float[] quadro) {
         float[] pose = DESCANSO.clone();
         for (int i = 1; i < quadro.length; i += 2) pose[(int) quadro[i]] = quadro[i + 1];
@@ -92,6 +112,7 @@ public final class Golpes {
     public static boolean impacto(int golpe, int tick) {
         return switch (golpe) {
             case CUTELO -> tick == 38;
+            case PREPARAR -> tick == 128;
             case VARRIDA -> tick == 29;
             case COMBO -> tick == 24 || tick == 43 || tick == 76;
             case SALTO -> tick == 44;

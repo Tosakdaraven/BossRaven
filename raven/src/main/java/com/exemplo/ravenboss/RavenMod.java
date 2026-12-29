@@ -32,6 +32,7 @@ public class RavenMod {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         ENTIDADES.register(bus);
         ITENS.register(bus);
+        Rede.registrar();
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(RAVEN.get(), RavenBoss.atributos().build()));
         bus.addListener((BuildCreativeModeTabContentsEvent e) -> {
             if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) e.accept(OVO);
