@@ -274,7 +274,8 @@ public class Arena extends SavedData {
 
         @SubscribeEvent
         public static void nascer(MobSpawnEvent.FinalizeSpawn event) {
-            if (event.getSpawnType() == MobSpawnType.NATURAL && event.getLevel().getLevel() instanceof ServerLevel m
+            ServerLevel m = event.getLevel().getLevel();
+            if (event.getSpawnType() == MobSpawnType.NATURAL
                     && obter(m.getServer()).protegido(m, BlockPos.containing(event.getX(), event.getY(), event.getZ()))) {
                 event.setSpawnCancelled(true);
             }
