@@ -134,6 +134,26 @@ public class RavenBoss extends Monster {
             return;
         }
         LivingEntity alvo = getTarget();
+        // multiplayer: se o alvo morreu, saiu ou entrou no criativo, a boss
+        // passa para o próximo lutador em sobrevivência, sem resetar a luta
+        if (alvo instanceof Player jogador && (jogador.isCreative() || jogador.isSpectator())
+                || alvo != null && !alvo.isAlive()) {
+            setTarget(null);
+            alvo = null;
+        }
+        if (alvo == null && level() instanceof ServerLevel mundo) {
+            Player proximo = null;
+            for (ServerPlayer jogador : mundo.getPlayers(p -> p.isAlive()
+                    && !p.isCreative() && !p.isSpectator() && p.distanceTo(this) < 48)) {
+                if (proximo == null || jogador.distanceTo(this) < proximo.distanceTo(this)) {
+                    proximo = jogador;
+                }
+            }
+            if (proximo != null) {
+                setTarget(proximo);
+                alvo = proximo;
+            }
+        }
         if (faseDois() && !faseDois && golpe() == Golpes.NADA) {
             faseDois = true;
             barra.setColor(BossEvent.BossBarColor.RED);

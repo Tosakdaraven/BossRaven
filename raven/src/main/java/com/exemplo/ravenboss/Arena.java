@@ -200,19 +200,24 @@ public class Arena extends SavedData {
             return;
         }
 
-        // LUTA: quem morreu ou saiu do jogo deixa a lista; quem escapou volta
+        // LUTA multiplayer: quem entrar na arena no meio da batalha vira lutador
+        // na hora, sem cutscene de novo. Quem morreu ou saiu do jogo sai da lista.
+        // Criativo/espectador dentro da arena NÃO encerra a luta nem reseta a boss.
         tempoLuta++;
+        for (ServerPlayer p : entrando) lutadores.add(p.getUUID());
         lutadores.removeIf(id -> {
             ServerPlayer p = servidor.getPlayerList().getPlayer(id);
-            return p == null || !p.isAlive() || p.isCreative() || p.isSpectator();
+            return p == null || !p.isAlive();
         });
+        boolean alguemNaArena = !m.getPlayers(p -> p.isAlive()
+                && dentro(p.getX(), p.getY(), p.getZ(), 1.5)).isEmpty();
         for (UUID id : lutadores) {
             ServerPlayer p = servidor.getPlayerList().getPlayer(id);
             if (p != null && (p.level() != m || !dentro(p.getX(), p.getY(), p.getZ(), -0.6))) {
                 p.teleportTo(m, x + 0.5, y + 1, z + 10.5, 180, 0);
             }
         }
-        if (lutadores.isEmpty() || pacifico || chefe == null && tempoLuta > 40) {
+        if (!alguemNaArena || pacifico || chefe == null && tempoLuta > 40) {
             estado = PRONTA;
             porta(m, false);
             if (chefe != null && chefe.isAlive()) {
