@@ -209,8 +209,11 @@ public class Arena extends SavedData {
             ServerPlayer p = servidor.getPlayerList().getPlayer(id);
             return p == null || !p.isAlive();
         });
+        // presença com folga enorme: 60 blocos na horizontal e 60 de altura,
+        // para voar no criativo ou se afastar testando não resetar a luta
         boolean alguemNaArena = !m.getPlayers(p -> p.isAlive()
-                && dentro(p.getX(), p.getY(), p.getZ(), 1.5)).isEmpty();
+                && Math.hypot(p.getX() - x, p.getZ() - z) < 60
+                && p.getY() >= y - 10 && p.getY() <= y + 60).isEmpty();
         for (UUID id : lutadores) {
             ServerPlayer p = servidor.getPlayerList().getPlayer(id);
             if (p != null && (p.level() != m || !dentro(p.getX(), p.getY(), p.getZ(), -0.6))) {
