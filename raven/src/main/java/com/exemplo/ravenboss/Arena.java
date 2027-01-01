@@ -150,6 +150,9 @@ public class Arena extends SavedData {
     }
 
     private RavenBoss criarBoss(ServerLevel m) {
+        // nunca duplicar: se já existe uma boss da arena, reaproveita ela
+        RavenBoss existente = acharBoss(m);
+        if (existente != null) return existente;
         RavenBoss novo = RavenMod.RAVEN.get().create(m);
         if (novo == null) return null;
         novo.moveTo(x, y + 1, z - 12, 0, 0);
@@ -159,6 +162,26 @@ public class Arena extends SavedData {
         boss = novo.getUUID();
         setDirty();
         return novo;
+    }
+
+    /** Acha a boss da arena e remove qualquer duplicada que tenha sobrado. */
+    private RavenBoss acharBoss(ServerLevel m) {
+        RavenBoss escolhida = null;
+        for (RavenBoss r : m.getEntitiesOfClass(RavenBoss.class,
+                new net.minecraft.world.phys.AABB(x - 80, y - 20, z - 80, x + 80, y + 80, z + 80))) {
+            if (!r.daArena || !r.isAlive()) continue;
+            if (escolhida == null || r.getUUID().equals(boss)) {
+                if (escolhida != null && escolhida != r) escolhida.discard();
+                escolhida = r;
+            } else {
+                r.discard();
+            }
+        }
+        if (escolhida != null && !escolhida.getUUID().equals(boss)) {
+            boss = escolhida.getUUID();
+            setDirty();
+        }
+        return escolhida;
     }
 
     private void atualizar(MinecraftServer servidor) {
@@ -175,7 +198,7 @@ public class Arena extends SavedData {
             return;
         }
         if (perto.isEmpty() && estado == PRONTA) return;
-        RavenBoss chefe = boss != null && m.getEntity(boss) instanceof RavenBoss r ? r : null;
+        RavenBoss chefe = acharBoss(m);
         boolean pacifico = m.getDifficulty() == Difficulty.PEACEFUL;
         List<ServerPlayer> entrando = m.getPlayers(p -> p.isAlive() && !p.isCreative() && !p.isSpectator()
                 && dentro(p.getX(), p.getY(), p.getZ(), 1.5));
